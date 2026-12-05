@@ -87,17 +87,19 @@ def wait_for_logic_interfaces(logic_interfaces, quotes_utility):
 def validate_arguments(args=None):
     parser = argparse.ArgumentParser(description="Demo script with named args")
 
-    parser.add_argument("--userinterface", type=str, required=True, help="User Interface Supported [gsheet]")
-    parser.add_argument("--key", type=str, help="Provide the json file")
+    parser.add_argument("--userinterface", type=str, choices=("gsheet",), default=False,
+                        help="Optional Google Sheets interface (disabled by default; trade output only)")
+    parser.add_argument("--key", type=str,
+                        help="Service-account JSON path; required only when Google Sheets is enabled")
     parser.add_argument("--login-yaml", "--login-config", dest="login_yaml",
-                        help="Path to YAML file containing broker login data")
+                        required=True, help="Required path to YAML file containing broker login data")
     parser.add_argument("--logic", type=str, nargs="+", default=["example"], choices=LOGIC_REGISTRY,
                         help=f"Business logic to run {list(LOGIC_REGISTRY.keys())}")
     parser.add_argument("--test_mode", type=str_to_bool, default=False,
                         help="true/false (default false). When true, --date is required and the logic "
                              "runs against that date's candles instead of today's")
-    parser.add_argument("--log-to-gsheet", type=str_to_bool, default=True,
-                        help="true/false (default true). Disable output writes only; does not affect broker orders")
+    parser.add_argument("--log-to-gsheet", type=str_to_bool, default=False,
+                        help="true/false (default false). When true, requires --key and enables trade-output writes")
     parser.add_argument("--date", type=valid_date,
                         help="Trading date YYYY-MM-DD to use when --test_mode is true")
     parser.add_argument("--test-option-symbol",
@@ -111,12 +113,12 @@ def validate_arguments(args=None):
                         choices=("websocket", "broker"), default="broker",
                         help="Quote data source: websocket ticks or broker interface (default: broker)")
     args = parser.parse_args(args)
-    args.login_data = None
-    if args.login_yaml:
-        try:
-            args.login_data = load_login_yaml(args.login_yaml)
-        except ValueError as exc:
-            parser.error(str(exc))
+    if (args.userinterface == "gsheet" or args.log_to_gsheet) and not args.key:
+        parser.error("--key is required when the Google Sheets interface or trade-output logging is enabled")
+    try:
+        args.login_data = load_login_yaml(args.login_yaml)
+    except ValueError as exc:
+        parser.error(str(exc))
     if args.test_mode and not args.date:
         parser.error("--date YYYY-MM-DD is required when --test_mode is true")
     if args.test_option_symbol is not None:

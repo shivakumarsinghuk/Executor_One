@@ -12,8 +12,7 @@ cd /Users/roopasingh/Desktop/Shiva/PythonAlgo/repo/Executor_One
 
 ```bash
 python3 executor.py \
-  --userinterface gsheet \
-  --key ../bankniftyorb-2b0a4e15319b.json \
+  --login-yaml /path/to/broker_login.yml \
   --logic vwap_piercing_options_buy
 ```
 
@@ -25,8 +24,7 @@ Pass multiple logic names after one `--logic` option:
 
 ```bash
 python3 executor.py \
-  --userinterface gsheet \
-  --key ../bankniftyorb-2b0a4e15319b.json \
+  --login-yaml /path/to/broker_login.yml \
   --logic vwap_piercing_options vwap_piercing_options_buy
 ```
 
@@ -41,11 +39,13 @@ after every selected logic has completed.
 
 ### Arguments
 
-- `--userinterface`: User interface to use. Currently supported: `gsheet`.
-- `--key`: Path to the broker credentials JSON file.
+- `--userinterface`: Optional Google Sheets interface (`gsheet`); disabled by default.
+- `--key`: Service-account JSON path. Required when `--userinterface gsheet` or
+  `--log-to-gsheet true` is selected.
+- `--login-yaml`: Required path to the YAML file containing broker login credentials. Broker credentials are never read from Google Sheets.
 - `--logic`: One or more registered logic names.
-- `--log-to-gsheet`: Enable or disable output writes to Google Sheets (`true`/`false`; default: `true`).
-  Sheet-backed login/config reads and broker order settings are unaffected.
+- `--log-to-gsheet`: Enable or disable trade-output writes to Google Sheets (`true`/`false`; default: `false`).
+  Strategy runtime settings come from each strategy's `Config/strategy_config.json`.
 
 To see all options:
 
@@ -53,12 +53,13 @@ To see all options:
 python3 executor.py --help
 ```
 
-To run without writing output to Google Sheets:
+To enable trade-output writes to Google Sheets:
 
 ```bash
 python3 executor.py \
   --userinterface gsheet \
   --key ../bankniftyorb-2b0a4e15319b.json \
+  --login-yaml /path/to/broker_login.yml \
   --logic vwap_piercing_options_buy \
-  --log-to-gsheet false
+  --log-to-gsheet true
 ```
