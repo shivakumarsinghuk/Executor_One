@@ -1,0 +1,11 @@
+fyers-apiv3
+pyyaml
+pyotp
+selenium
+pandas
+kiteconnect
+myntapi
+nsepython
+matplotlib
+pandas_market_calendars
+pygsheets
