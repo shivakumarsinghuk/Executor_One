@@ -44,8 +44,10 @@ after every selected logic has completed.
   `--log-to-gsheet true` is selected.
 - `--login-yaml`: Required path to the YAML file containing broker login credentials. Broker credentials are never read from Google Sheets.
 - `--logic`: One or more registered logic names.
+- `--interval`: Optional candle interval override in minutes for `two_reverse_candle`; must be positive.
+  When omitted, that strategy uses `Config/strategy_config.json`.
 - `--log-to-gsheet`: Enable or disable trade-output writes to Google Sheets (`true`/`false`; default: `false`).
-  Strategy runtime settings come from each strategy's `Config/strategy_config.json`.
+  Other strategy runtime settings come from each strategy's `Config/strategy_config.json`.
 
 To see all options:
 

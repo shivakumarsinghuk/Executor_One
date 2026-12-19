@@ -12,6 +12,7 @@ from BusinessLogic.vwappiercing_options.interfaces import (
 from BusinessLogic.vwap_piercing_option_buy.interfaces import (
     LogicVwapPiercingOptionsInterface as LogicVwapPiercingOptionsBuyInterface)
 from BusinessLogic.sd1sd2.interfaces import LogicSD1SD2Interface
+from BusinessLogic.TwoReverseCandle.interfaces import LogicTwoReverseCandleInterface
 from Utility.nse_utility import *
 from BrokerUtility.pal.utility_manager import *
 from Utility.quotes_utility import *
@@ -20,7 +21,8 @@ LOGIC_REGISTRY = {
     "example": LogicExampleInterface,
     "vwap_piercing_options": LogicVwapPiercingOptionsSellInterface,
     "vwap_piercing_options_buy": LogicVwapPiercingOptionsBuyInterface,
-    "sd1sd2": LogicSD1SD2Interface
+    "sd1sd2": LogicSD1SD2Interface,
+    "two_reverse_candle": LogicTwoReverseCandleInterface,
 }
 
 LOGIN_YAML_FIELDS = {
@@ -75,6 +77,15 @@ def valid_date(value):
         raise argparse.ArgumentTypeError(f"expected date as YYYY-MM-DD, got '{value}'")
     return value
 
+def positive_int(value):
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("expected a positive integer") from exc
+    if parsed <= 0:
+        raise argparse.ArgumentTypeError("expected a positive integer")
+    return parsed
+
 def wait_for_logic_interfaces(logic_interfaces, quotes_utility):
     try:
         for logic_interface in logic_interfaces:
@@ -95,6 +106,9 @@ def validate_arguments(args=None):
                         required=True, help="Required path to YAML file containing broker login data")
     parser.add_argument("--logic", type=str, nargs="+", default=["example"], choices=LOGIC_REGISTRY,
                         help=f"Business logic to run {list(LOGIC_REGISTRY.keys())}")
+    parser.add_argument("--interval", type=positive_int, default=None,
+                        help="Candle interval in minutes for two_reverse_candle "
+                             "(default: Config/strategy_config.json)")
     parser.add_argument("--test_mode", type=str_to_bool, default=False,
                         help="true/false (default false). When true, --date is required and the logic "
                              "runs against that date's candles instead of today's")
@@ -113,6 +127,8 @@ def validate_arguments(args=None):
                         choices=("websocket", "broker"), default="broker",
                         help="Quote data source: websocket ticks or broker interface (default: broker)")
     args = parser.parse_args(args)
+    if args.interval is not None and "two_reverse_candle" not in args.logic:
+        parser.error("--interval can only be used with --logic two_reverse_candle")
     if (args.userinterface == "gsheet" or args.log_to_gsheet) and not args.key:
         parser.error("--key is required when the Google Sheets interface or trade-output logging is enabled")
     try:
@@ -129,7 +145,8 @@ def validate_arguments(args=None):
             parser.error("--test-option-symbol must be a non-empty contract symbol ending in CE or PE")
     if not args.test_mode:
         args.date = None
-    print(args.userinterface, args.key, args.logic, "test_mode:", args.test_mode, "date:", args.date,
+    print(args.userinterface, args.key, args.logic, "interval:", args.interval,
+          "test_mode:", args.test_mode, "date:", args.date,
           "log_to_gsheet:", args.log_to_gsheet)
     print("QuoteUtility sources: candles=", args.candle_source, "quotes=", args.quote_source)
     return args
