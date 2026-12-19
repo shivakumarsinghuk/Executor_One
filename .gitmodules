@@ -26,3 +26,6 @@
 [submodule "BusinessLogic/sd1sd2"]
 	path = BusinessLogic/sd1sd2
 	url = https://github.com/ranand2201/sd1sd2.git
+[submodule "BusinessLogic/TwoReverseCandle"]
+	path = BusinessLogic/TwoReverseCandle
+	url = https://github.com/shivakumarsinghuk/TwoReverseCandle.git
