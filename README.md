@@ -25,7 +25,9 @@ Pass multiple logic names after one `--logic` option:
 ```bash
 python3 executor.py \
   --login-yaml /path/to/broker_login.yml \
-  --logic vwap_piercing_options vwap_piercing_options_buy
+  --logic vwap_piercing_options vwap_piercing_options_buy \
+  --interval vwap_piercing_options=5 \
+  --interval vwap_piercing_options_buy=15
 ```
 
 All selected logics share one market-data utility. The executor shuts it down
@@ -36,6 +38,8 @@ after every selected logic has completed.
 - `example`
 - `vwap_piercing_options`
 - `vwap_piercing_options_buy`
+- `sd1sd2`
+- `two_reverse_candle`
 
 ### Arguments
 
@@ -44,8 +48,10 @@ after every selected logic has completed.
   `--log-to-gsheet true` is selected.
 - `--login-yaml`: Required path to the YAML file containing broker login credentials. Broker credentials are never read from Google Sheets.
 - `--logic`: One or more registered logic names.
-- `--interval`: Optional candle interval override in minutes for `two_reverse_candle`; must be positive.
-  When omitted, that strategy uses `Config/strategy_config.json`.
+- `--interval LOGIC=MINUTES`: Optional, repeatable candle interval override for each selected
+  strategy; values must be positive. For example, `--interval sd1sd2=5 --interval
+  two_reverse_candle=15`. When omitted for a strategy, its `Config/strategy_config.json` value
+  is used. The existing unnamed form (`--interval 10`) remains supported when running one logic.
 - `--log-to-gsheet`: Enable or disable trade-output writes to Google Sheets (`true`/`false`; default: `false`).
   Other strategy runtime settings come from each strategy's `Config/strategy_config.json`.
 

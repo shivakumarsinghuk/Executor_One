@@ -1,4 +1,5 @@
 import argparse
+import copy
 import yaml
 
 from DataTypes.login_types import LogInData
@@ -24,6 +25,7 @@ LOGIC_REGISTRY = {
     "sd1sd2": LogicSD1SD2Interface,
     "two_reverse_candle": LogicTwoReverseCandleInterface,
 }
+INTERVAL_LOGICS = set(LOGIC_REGISTRY) - {"example"}
 
 LOGIN_YAML_FIELDS = {
     "broker": ("broker",),
@@ -86,6 +88,16 @@ def positive_int(value):
         raise argparse.ArgumentTypeError("expected a positive integer")
     return parsed
 
+
+def interval_override(value):
+    if "=" not in value:
+        return None, positive_int(value)
+    logic_name, interval = value.split("=", 1)
+    if not logic_name:
+        raise argparse.ArgumentTypeError("expected --interval LOGIC=MINUTES")
+    return logic_name, positive_int(interval)
+
+
 def wait_for_logic_interfaces(logic_interfaces, quotes_utility):
     try:
         for logic_interface in logic_interfaces:
@@ -106,9 +118,10 @@ def validate_arguments(args=None):
                         required=True, help="Required path to YAML file containing broker login data")
     parser.add_argument("--logic", type=str, nargs="+", default=["example"], choices=LOGIC_REGISTRY,
                         help=f"Business logic to run {list(LOGIC_REGISTRY.keys())}")
-    parser.add_argument("--interval", type=positive_int, default=None,
-                        help="Candle interval in minutes for two_reverse_candle "
-                             "(default: Config/strategy_config.json)")
+    parser.add_argument("--interval", type=interval_override, action="append", default=[],
+                        metavar="LOGIC=MINUTES",
+                        help="Candle interval override in minutes for a logic; repeat for "
+                             "different logics (default: each strategy's config)")
     parser.add_argument("--test_mode", type=str_to_bool, default=False,
                         help="true/false (default false). When true, --date is required and the logic "
                              "runs against that date's candles instead of today's")
@@ -127,8 +140,35 @@ def validate_arguments(args=None):
                         choices=("websocket", "broker"), default="broker",
                         help="Quote data source: websocket ticks or broker interface (default: broker)")
     args = parser.parse_args(args)
-    if args.interval is not None and "two_reverse_candle" not in args.logic:
-        parser.error("--interval can only be used with --logic two_reverse_candle")
+    args.interval_overrides = {}
+    unqualified_intervals = []
+    for logic_name, interval in args.interval:
+        if logic_name is None:
+            unqualified_intervals.append(interval)
+            continue
+        if logic_name not in LOGIC_REGISTRY:
+            parser.error(f"--interval refers to unknown logic '{logic_name}'")
+        if logic_name not in args.logic:
+            parser.error(f"--interval for '{logic_name}' requires it in --logic")
+        if logic_name not in INTERVAL_LOGICS:
+            parser.error(f"--interval cannot be used with logic '{logic_name}'")
+        if logic_name in args.interval_overrides:
+            parser.error(f"--interval may only be specified once for '{logic_name}'")
+        args.interval_overrides[logic_name] = interval
+    if unqualified_intervals:
+        if len(unqualified_intervals) > 1:
+            parser.error("use --interval LOGIC=MINUTES for each logic when overriding multiple intervals")
+        if len(args.logic) != 1:
+            parser.error("an unnamed --interval requires exactly one --logic; use --interval LOGIC=MINUTES")
+        logic_name = args.logic[0]
+        if logic_name not in INTERVAL_LOGICS:
+            parser.error(f"--interval cannot be used with logic '{logic_name}'")
+        if logic_name in args.interval_overrides:
+            parser.error(f"--interval may only be specified once for '{logic_name}'")
+        args.interval = unqualified_intervals[0]
+        args.interval_overrides[logic_name] = args.interval
+    else:
+        args.interval = None
     if (args.userinterface == "gsheet" or args.log_to_gsheet) and not args.key:
         parser.error("--key is required when the Google Sheets interface or trade-output logging is enabled")
     try:
@@ -145,7 +185,7 @@ def validate_arguments(args=None):
             parser.error("--test-option-symbol must be a non-empty contract symbol ending in CE or PE")
     if not args.test_mode:
         args.date = None
-    print(args.userinterface, args.key, args.logic, "interval:", args.interval,
+    print(args.userinterface, args.key, args.logic, "intervals:", args.interval_overrides,
           "test_mode:", args.test_mode, "date:", args.date,
           "log_to_gsheet:", args.log_to_gsheet)
     print("QuoteUtility sources: candles=", args.candle_source, "quotes=", args.quote_source)
@@ -171,7 +211,9 @@ if __name__ == "__main__":
             continue
         logic_types.add(logic_type)
         obj_logic_interface = logic_type()
-        obj_logic_interface.create(args, obj_broker_utitility_manager, obj_quotes_utility)
+        logic_args = copy.copy(args)
+        logic_args.interval = args.interval_overrides.get(logic_name)
+        obj_logic_interface.create(logic_args, obj_broker_utitility_manager, obj_quotes_utility)
 
         logic_interfaces.append(obj_logic_interface)
 
