@@ -50,7 +50,9 @@ after every selected logic has completed.
 - `--logic`: One or more registered logic names.
 - `--interval LOGIC=MINUTES`: Optional, repeatable candle interval override for each selected
   strategy; values must be positive. For example, `--interval sd1sd2=5 --interval
-  two_reverse_candle=15`. When omitted for a strategy, its `Config/strategy_config.json` value
+  two_reverse_candle=15`. Repeat the same named logic to run multiple intervals, such as
+  `--interval sd1sd2=5 --interval sd1sd2=10`, or repeat an unnamed interval with one selected
+  logic: `--interval 5 --interval 10`. When omitted for a strategy, its `Config/strategy_config.json` value
   is used. The existing unnamed form (`--interval 10`) remains supported when running one logic.
 - `--log-to-gsheet`: Enable or disable trade-output writes to Google Sheets (`true`/`false`; default: `false`).
   Other strategy runtime settings come from each strategy's `Config/strategy_config.json`.

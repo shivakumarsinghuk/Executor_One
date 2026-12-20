@@ -152,23 +152,25 @@ def validate_arguments(args=None):
             parser.error(f"--interval for '{logic_name}' requires it in --logic")
         if logic_name not in INTERVAL_LOGICS:
             parser.error(f"--interval cannot be used with logic '{logic_name}'")
-        if logic_name in args.interval_overrides:
-            parser.error(f"--interval may only be specified once for '{logic_name}'")
-        args.interval_overrides[logic_name] = interval
+        existing = args.interval_overrides.setdefault(logic_name, [])
+        if interval not in existing:
+            existing.append(interval)
     if unqualified_intervals:
-        if len(unqualified_intervals) > 1:
-            parser.error("use --interval LOGIC=MINUTES for each logic when overriding multiple intervals")
         if len(args.logic) != 1:
             parser.error("an unnamed --interval requires exactly one --logic; use --interval LOGIC=MINUTES")
         logic_name = args.logic[0]
         if logic_name not in INTERVAL_LOGICS:
             parser.error(f"--interval cannot be used with logic '{logic_name}'")
         if logic_name in args.interval_overrides:
-            parser.error(f"--interval may only be specified once for '{logic_name}'")
-        args.interval = unqualified_intervals[0]
-        args.interval_overrides[logic_name] = args.interval
+            parser.error(f"do not mix unnamed and named --interval values for '{logic_name}'")
+        args.interval_overrides[logic_name] = list(dict.fromkeys(unqualified_intervals))
     else:
         args.interval = None
+    for logic_name, intervals in list(args.interval_overrides.items()):
+        if len(intervals) == 1:
+            args.interval_overrides[logic_name] = intervals[0]
+    if len(args.logic) == 1:
+        args.interval = args.interval_overrides.get(args.logic[0])
     if (args.userinterface == "gsheet" or args.log_to_gsheet) and not args.key:
         parser.error("--key is required when the Google Sheets interface or trade-output logging is enabled")
     try:
@@ -206,16 +208,14 @@ if __name__ == "__main__":
         test_mode=args.test_mode)
     for logic_name in args.logic:
         logic_type = LOGIC_REGISTRY[logic_name]
-        if logic_type in logic_types:
-            print(f"Skipping duplicate logic alias: {logic_name}")
-            continue
-        logic_types.add(logic_type)
-        obj_logic_interface = logic_type()
-        logic_args = copy.copy(args)
-        logic_args.interval = args.interval_overrides.get(logic_name)
-        obj_logic_interface.create(logic_args, obj_broker_utitility_manager, obj_quotes_utility)
-
-        logic_interfaces.append(obj_logic_interface)
+        interval_override = args.interval_overrides.get(logic_name)
+        intervals = interval_override if isinstance(interval_override, list) else [interval_override]
+        for interval in intervals:
+            obj_logic_interface = logic_type()
+            logic_args = copy.copy(args)
+            logic_args.interval = interval
+            obj_logic_interface.create(logic_args, obj_broker_utitility_manager, obj_quotes_utility)
+            logic_interfaces.append(obj_logic_interface)
 
     # All logics share one quote poller and broker utility.
     if logic_interfaces:
